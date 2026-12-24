@@ -1,0 +1,20 @@
+parameters:
+  - name: workingDirectory
+    type: string
+    default: "$(System.DefaultWorkingDirectory)"
+
+steps:
+  - script: |
+      curl -sSfL https://raw.githubusercontent.com/gitleaks/gitleaks/master/scripts/install.sh | sh -s -- -b /usr/local/bin
+      gitleaks detect --source="${{ parameters.workingDirectory }}" --no-banner
+    displayName: "Secret Scan (GitLeaks)"
+
+  - script: |
+      pip install --quiet checkov
+      checkov -d "${{ parameters.workingDirectory }}" --framework terraform
+    displayName: "IaC Policy Scan (Checkov)"
+
+  - script: |
+      curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+      trivy config --severity HIGH,CRITICAL --exit-code 1 "${{ parameters.workingDirectory }}"
+    displayName: "Misconfiguration Scan (Trivy)"
